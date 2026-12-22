@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable sealed-bid duel arena</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: system-ui, "Segoe UI", Roboto, sans-serif; background: #0b1220; color: #e6edf7; }
+  header { display: flex; align-items: center; gap: 18px; padding: 12px 22px 8px; }
+  h1 { font-size: 34px; letter-spacing: .5px; } h1 .a { color: #22d3ee; } h1 .b { color: #fbbf24; }
+  .tag { color: #93a5c4; font-size: 14px; max-width: 620px; }
+  nav { display: flex; gap: 8px; padding: 4px 22px 10px; flex-wrap: wrap; }
+  nav button, .btn { background: #16233d; color: #dbe7fa; border: 1px solid #2b3f63; border-radius: 9px;
+    padding: 8px 16px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  nav button.on { background: #0e7490; border-color: #22d3ee; color: #fff; }
+  .btn:hover, nav button:hover { border-color: #22d3ee; }
+  .btn.primary { background: #0e7490; color: #fff; }
+  main { padding: 0 22px 18px; }
+  .panel { background: #111c30; border: 1px solid #22355a; border-radius: 14px; padding: 14px 16px; }
+  .controls { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 10px; }
+  label { font-size: 12px; color: #93a5c4; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; display: block; margin-bottom: 4px; }
+  select, input[type=text] { background: #0b1628; color: #fff; border: 1px solid #2b3f63; border-radius: 8px; padding: 8px 10px; font-size: 16px; }
+  .seedhash { display: flex; gap: 26px; align-items: baseline; background: #0a2a3a; border: 1px solid #155e75;
+    border-radius: 12px; padding: 8px 18px; margin-bottom: 10px; flex-wrap: wrap; }
+  .seedhash .k { font-size: 13px; color: #67e8f9; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; }
+  .seedhash .v { font-size: 30px; font-weight: 800; font-family: ui-monospace, Consolas, monospace; }
+  .seedhash.big .v { font-size: 46px; }
+  .versus { display: grid; grid-template-columns: 1fr 300px 1fr; gap: 14px; margin-bottom: 10px; }
+  .botcard { border-radius: 14px; padding: 14px 16px; border: 2px solid #22355a; background: #111c30; }
+  .botcard.cyan { border-top: 6px solid #22d3ee; } .botcard.amber { border-top: 6px solid #fbbf24; }
+  .botcard.won { box-shadow: 0 0 0 2px #34d399 inset; }
+  .botname { font-size: 28px; font-weight: 800; } .seat { color: #93a5c4; font-size: 13px; font-weight: 700; }
+  .bid { font-size: 54px; font-weight: 900; line-height: 1.05; }
+  .bid small { font-size: 15px; color: #93a5c4; font-weight: 700; }
+  .score { font-size: 22px; font-weight: 800; }
+  .bar { height: 14px; background: #0b1628; border-radius: 7px; overflow: hidden; margin: 6px 0 3px; }
+  .bar i { display: block; height: 100%; background: #22d3ee; } .amber .bar i { background: #fbbf24; }
+  .cap { font-size: 14px; color: #b9c9e4; }
+  .ordercard { text-align: center; background: #17263f; border: 1px solid #2b3f63; border-radius: 14px; padding: 12px; }
+  .ordercard .big { font-size: 40px; font-weight: 900; }
+  .units { font-size: 30px; letter-spacing: 4px; color: #67e8f9; }
+  .why { background: #10251c; border: 1px solid #166534; border-radius: 10px; padding: 10px 14px; font-size: 17px; margin-bottom: 10px; }
+  .why b { color: #6ee7b7; }
+  .strip { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
+  .chip { width: 36px; text-align: center; border-radius: 7px; padding: 4px 0 3px; font-size: 12px; font-weight: 700;
+    background: #16233d; border: 1px solid #2b3f63; color: #93a5c4; cursor: pointer; }
+  .chip small { display: block; font-size: 10px; font-weight: 600; }
+  .chip.cyan { background: #083344; color: #67e8f9; border-color: #155e75; }
+  .chip.amber { background: #3a2a05; color: #fcd34d; border-color: #92400e; }
+  .chip.none { opacity: .45; } .chip.now { outline: 2px solid #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 16px; }
+  th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid #1e2f4f; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: #93a5c4; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  tr.top td { background: #0a2a3a; font-weight: 800; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .scroll { max-height: 300px; overflow: auto; }
+  pre { background: #081120; border: 1px solid #22355a; border-radius: 10px; padding: 12px; font-size: 13.5px;
+    font-family: ui-monospace, Consolas, monospace; overflow: auto; color: #c9e7d4; }
+  textarea { width: 100%; min-height: 92px; background: #081120; color: #dbe7fa; border: 1px solid #22355a;
+    border-radius: 10px; padding: 10px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  h2 { font-size: 24px; margin-bottom: 8px; } h3 { font-size: 17px; margin: 10px 0 6px; color: #a5c8f5; }
+  .note { color: #93a5c4; font-size: 14px; line-height: 1.45; }
+  .rules { font-size: 14.5px; color: #c4d4ee; line-height: 1.5; }
+  .diffpos { color: #6ee7b7; font-weight: 800; } .diffneg { color: #fca5a5; font-weight: 800; }
+  input[type=range] { width: 340px; accent-color: #22d3ee; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="a">Bot</span><span class="b">Arena</span></h1>
+  <p class="tag">Replayable sealed-bid duels: two bot strategies bid on exactly 30 delivery orders,
+  played twice with seats swapped. Same seed + same bots = same duel log, every time.</p>
+</header>
+<nav id="tabs">
+  <button data-tab="arena" class="on">Arena / live duel</button>
+  <button data-tab="replay">Replay</button>
+  <button data-tab="leaderboard">Leaderboard</button>
+  <button data-tab="compare">Version comparison</button>
+  <button data-tab="developer">Developer</button>
+</nav>
+<main>
+  <section id="tab-arena"></section>
+  <section id="tab-replay" class="hidden"></section>
+  <section id="tab-leaderboard" class="hidden"></section>
+  <section id="tab-compare" class="hidden"></section>
+  <section id="tab-developer" class="hidden"></section>
+</main>
+<script type="module" src="src/arena-replay-leaderboard-screens.js"></script>
+</body>
+</html>
